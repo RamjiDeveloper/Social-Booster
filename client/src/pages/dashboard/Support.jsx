@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../../utils/api";    ////add for connecting db
 import {
   Headset,
   Ticket,
@@ -83,7 +84,9 @@ const statusStyles = {
 };
 
 export default function Support() {
-  const [tickets, setTickets] = useState([]);
+  const [tickets, setTickets] = useState([]); 
+  const [loadingTickets, setLoadingTickets] = useState(true);  //add for connecting db
+const [loadError, setLoadError] = useState("");  //add for connecting db
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [activeFaq, setActiveFaq] = useState(null);
@@ -100,73 +103,207 @@ export default function Support() {
     description: "",
   });
 
+  // Local storage
+  // useEffect(() => {
+  //   try {
+  //     const saved = JSON.parse(localStorage.getItem(TICKET_KEY) || "[]");
+  //     setTickets(Array.isArray(saved) ? saved : []);
+  //   } catch {
+  //     setTickets([]);
+  //   }
+  // }, []);
+
+
   useEffect(() => {
+  const fetchTickets = async () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(TICKET_KEY) || "[]");
-      setTickets(Array.isArray(saved) ? saved : []);
-    } catch {
-      setTickets([]);
+      setLoadingTickets(true);
+      setLoadError("");
+
+      const data = await apiRequest("/support/my-tickets");
+
+      const formattedTickets = (data.tickets || []).map((ticket) => ({
+        ...ticket,
+        id: ticket.ticketId,
+        replies: (ticket.replies || []).map((reply) => ({
+          ...reply,
+          id: reply._id,
+        })),
+      }));
+
+      setTickets(formattedTickets);
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoadingTickets(false);
     }
-  }, []);
+  };
+
+  fetchTickets();
+}, []);
 
   const saveTickets = (updatedTickets) => {
     setTickets(updatedTickets);
     localStorage.setItem(TICKET_KEY, JSON.stringify(updatedTickets));
   };
+  //  local storage
+  // const handleCustomerReply = (ticketId) => {
+  //   const replyMessage = replyDraft.trim();
 
-  const handleCustomerReply = (ticketId) => {
-    const replyMessage = replyDraft.trim();
+  //   if (!replyMessage) return;
 
-    if (!replyMessage) return;
+  //   const updatedTickets = tickets.map((ticket) => {
+  //     if (ticket.id !== ticketId) return ticket;
 
-    const updatedTickets = tickets.map((ticket) => {
-      if (ticket.id !== ticketId) return ticket;
+  //     const newReply = {
+  //       id: `REPLY-${Date.now()}`,
+  //       sender: "customer",
+  //       message: replyMessage,
+  //       createdAt: new Date().toISOString(),
+  //     };
 
-      const newReply = {
-        id: `REPLY-${Date.now()}`,
-        sender: "customer",
-        message: replyMessage,
-        createdAt: new Date().toISOString(),
-      };
+  //     return {
+  //       ...ticket,
+  //       replies: [...(ticket.replies || []), newReply],
+  //       status: ticket.status === "Resolved" ? "Open" : ticket.status || "Open",
+  //     };
+  //   });
 
-      return {
-        ...ticket,
-        replies: [...(ticket.replies || []), newReply],
-        status: ticket.status === "Resolved" ? "Open" : ticket.status || "Open",
-      };
-    });
+  //   saveTickets(updatedTickets);
+  //   setReplyDraft("");
+  //   setMessage("Your reply has been sent successfully.");
+  // };
 
-    saveTickets(updatedTickets);
-    setReplyDraft("");
-    setMessage("Your reply has been sent successfully.");
-  };
+  // for backend
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+const handleCustomerReply = async (ticketId) => {
+  const replyMessage = replyDraft.trim();
+
+  if (!replyMessage) return;
+
+  try {
     setFormError("");
 
-    if (form.subject.trim().length < 5) {
-      setFormError("Subject must contain at least 5 characters.");
-      return;
-    }
+    const data = await apiRequest(
+      `/support/${ticketId}/reply`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          message: replyMessage,
+        }),
+      }
+    );
 
-    if (form.description.trim().length < 15) {
-      setFormError("Please explain your issue in at least 15 characters.");
-      return;
-    }
-
-    const newTicket = {
-      id: `SB-${Date.now()}`,
-      subject: form.subject.trim(),
-      category: form.category,
-      orderId: form.orderId.trim(),
-      description: form.description.trim(),
-      status: "Open",
-      createdAt: new Date().toISOString(),
-      replies: [],
+    const updatedTicket = {
+      ...data.ticket,
+      id: data.ticket.ticketId,
+      replies: (data.ticket.replies || []).map((reply) => ({
+        ...reply,
+        id: reply._id,
+      })),
     };
 
-    saveTickets([newTicket, ...tickets]);
+    setTickets((prevTickets) =>
+      prevTickets.map((ticket) =>
+        ticket.id === ticketId ? updatedTicket : ticket
+      )
+    );
+
+    setSelectedTicket((prev) =>
+      prev?.id === ticketId ? updatedTicket : prev
+    );
+
+    setReplyDraft("");
+    setMessage("Your reply has been sent successfully.");
+  } catch (error) {
+    setFormError(error.message);
+  }
+};
+
+
+
+  //  local storage
+  // const handleSubmit = (e) => {
+  //   e.preventDefault();
+  //   setFormError("");
+
+  //   if (form.subject.trim().length < 5) {
+  //     setFormError("Subject must contain at least 5 characters.");
+  //     return;
+  //   }
+
+  //   if (form.description.trim().length < 15) {
+  //     setFormError("Please explain your issue in at least 15 characters.");
+  //     return;
+  //   }
+
+  //   const newTicket = {
+  //     id: `SB-${Date.now()}`,
+  //     subject: form.subject.trim(),
+  //     category: form.category,
+  //     orderId: form.orderId.trim(),
+  //     description: form.description.trim(),
+  //     status: "Open",
+  //     createdAt: new Date().toISOString(),
+  //     replies: [],
+  //   };
+
+  //   saveTickets([newTicket, ...tickets]);
+
+  //   setForm({
+  //     subject: "",
+  //     category: "Order Issue",
+  //     orderId: "",
+  //     description: "",
+  //   });
+
+  //   setShowForm(false);
+  //   setMessage("Your demo support ticket has been created.");
+  // };
+
+  // Database for
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  setFormError("");
+  setMessage("");
+
+  if (form.subject.trim().length < 5) {
+    setFormError("Subject must contain at least 5 characters.");
+    return;
+  }
+
+  if (form.description.trim().length < 15) {
+    setFormError("Please explain your issue in at least 15 characters.");
+    return;
+  }
+
+  try {
+    const data = await apiRequest("/support", {
+      method: "POST",
+      body: JSON.stringify({
+        subject: form.subject.trim(),
+        category: form.category,
+        orderId: form.orderId.trim(),
+        description: form.description.trim(),
+      }),
+    });
+
+    const ticket = data.ticket;
+
+    if (!ticket) {
+      throw new Error("Ticket created, but ticket data was not returned by the server.");
+    }
+
+    const formattedTicket = {
+      ...ticket,
+      id: ticket.ticketId,
+      replies: (ticket.replies || []).map((reply) => ({
+        ...reply,
+        id: reply._id,
+      })),
+    };
+
+    setTickets((prev) => [formattedTicket, ...prev]);
 
     setForm({
       subject: "",
@@ -176,8 +313,12 @@ export default function Support() {
     });
 
     setShowForm(false);
-    setMessage("Your demo support ticket has been created.");
-  };
+    setMessage("Your support ticket has been created successfully.");
+
+  } catch (error) {
+    setFormError(error.message || "Unable to create support ticket.");
+  }
+};
 
   const filteredFaqs = useMemo(() => {
     return faqs.filter((faq) => {
@@ -338,6 +479,22 @@ export default function Support() {
       </div>
 
       {/* Ticket history */}
+
+      {/* after connected db start */}
+
+      {loadingTickets && (
+  <p className="py-4 text-center text-sm text-purple-400">
+    Loading your support tickets...
+  </p>
+)}
+
+{loadError && (
+  <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+    {loadError}
+  </p>
+)}
+{/* after connected db end */}
+
       <div className="rounded-2xl border border-white/10 bg-[#12121b] p-5 sm:p-6">
         <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>

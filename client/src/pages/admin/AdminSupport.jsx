@@ -1,4 +1,4 @@
-
+import { apiRequest } from "../../utils/api";   // for backend connct
 import { useEffect, useMemo, useState } from "react";
 import {
   MessageSquare,
@@ -14,23 +14,59 @@ const TICKET_KEY = "socialBoosterTickets";
 
 export default function AdminSupport() {
   const [tickets, setTickets] = useState([]);
+
+  const [loading, setLoading] = useState(true);    // for backend connct
+const [error, setError] = useState("");     // for backend connct
+const [actionError, setActionError] = useState("");   // for backend connct
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
 
   // Load tickets from localStorage
-  useEffect(() => {
-    try {
-      const savedTickets = JSON.parse(
-        localStorage.getItem(TICKET_KEY) || "[]"
-      );
+  // useEffect(() => {
+  //   try {
+  //     const savedTickets = JSON.parse(
+  //       localStorage.getItem(TICKET_KEY) || "[]"
+  //     );
 
-      setTickets(
-        Array.isArray(savedTickets) ? savedTickets : []
-      );
-    } catch {
-      setTickets([]);
+  //     setTickets(
+  //       Array.isArray(savedTickets) ? savedTickets : []
+  //     );
+  //   } catch {
+  //     setTickets([]);
+  //   }
+  // }, []);
+
+
+  // Backend code
+  // Load tickets from backend
+useEffect(() => {
+  const fetchTickets = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await apiRequest("/support/admin/all");
+
+      const formattedTickets = (data.tickets || []).map((ticket) => ({
+        ...ticket,
+        id: ticket.ticketId,
+        replies: (ticket.replies || []).map((reply) => ({
+          ...reply,
+          id: reply._id,
+        })),
+      }));
+
+      setTickets(formattedTickets);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  };
+
+  fetchTickets();
+}, []);
+
 
   // Save updated tickets
   const saveTickets = (updatedTickets) => {
@@ -41,52 +77,139 @@ export default function AdminSupport() {
     );
   };
 
-  // Update ticket status
-  const handleStatusChange = (ticketId, newStatus) => {
-    const updatedTickets = tickets.map((ticket) =>
-      ticket.id === ticketId
-        ? { ...ticket, status: newStatus }
-        : ticket
+  // Update ticket status  local storage
+  // const handleStatusChange = (ticketId, newStatus) => {
+  //   const updatedTickets = tickets.map((ticket) =>
+  //     ticket.id === ticketId
+  //       ? { ...ticket, status: newStatus }
+  //       : ticket
+  //   );
+
+  //   saveTickets(updatedTickets);
+  // };
+
+  // Update ticket priority  local storage
+  // const handlePriorityChange = (ticketId, newPriority) => {
+  //   const updatedTickets = tickets.map((ticket) =>
+  //     ticket.id === ticketId
+  //       ? { ...ticket, priority: newPriority }
+  //       : ticket
+  //   );
+
+  //   saveTickets(updatedTickets);
+  // };
+
+  // for database connect
+
+  // Update ticket status in backend
+  const handleStatusChange = async (ticketId, newStatus) => {
+    try {
+      setActionError("");
+
+      await apiRequest(`/support/admin/${ticketId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: newStatus,
+        }),
+      });
+
+      setTickets((prevTickets) =>
+        prevTickets.map((ticket) =>
+          ticket.id === ticketId
+            ? { ...ticket, status: newStatus }
+            : ticket
+        )
+      );
+    } catch (error) {
+      setActionError(error.message);
+    }
+  };
+
+  // Update ticket priority in backend
+  const handlePriorityChange = async (ticketId, newPriority) => {
+    try {
+      setActionError("");
+
+      await apiRequest(`/support/admin/${ticketId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          priority: newPriority,
+        }),
+      });
+
+      setTickets((prevTickets) =>
+        prevTickets.map((ticket) =>
+          ticket.id === ticketId
+            ? { ...ticket, priority: newPriority }
+            : ticket
+        )
+      );
+    } catch (error) {
+      setActionError(error.message);
+    }
+  };
+
+
+  // Send admin reply  local storage
+  // const handleReply = (ticketId, message) => {
+  //   const updatedTickets = tickets.map((ticket) => {
+  //     if (ticket.id !== ticketId) return ticket;
+
+  //     const newReply = {
+  //       id: `REPLY-${Date.now()}`,
+  //       sender: "admin",
+  //       message,
+  //       createdAt: new Date().toISOString(),
+  //     };
+
+  //     return {
+  //       ...ticket,
+  //       replies: [...(ticket.replies || []), newReply],
+  //       status:
+  //         ticket.status === "Open"
+  //           ? "In Progress"
+  //           : ticket.status,
+  //     };
+  //   });
+
+  //   saveTickets(updatedTickets);
+  // };
+
+  // for backend connected
+
+const handleReply = async (ticketId, message) => {
+  try {
+    setActionError("");
+
+    const data = await apiRequest(
+      `/support/admin/${ticketId}/reply`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          message,
+        }),
+      }
     );
 
-    saveTickets(updatedTickets);
-  };
+    const updatedTicket = {
+      ...data.ticket,
+      id: data.ticket.ticketId,
+      replies: (data.ticket.replies || []).map((reply) => ({
+        ...reply,
+        id: reply._id,
+      })),
+    };
 
-  // Update ticket priority
-  const handlePriorityChange = (ticketId, newPriority) => {
-    const updatedTickets = tickets.map((ticket) =>
-      ticket.id === ticketId
-        ? { ...ticket, priority: newPriority }
-        : ticket
+    setTickets((prevTickets) =>
+      prevTickets.map((ticket) =>
+        ticket.id === ticketId ? updatedTicket : ticket
+      )
     );
+  } catch (error) {
+    setActionError(error.message);
+  }
+};
 
-    saveTickets(updatedTickets);
-  };
-
-  // Send admin reply
-  const handleReply = (ticketId, message) => {
-    const updatedTickets = tickets.map((ticket) => {
-      if (ticket.id !== ticketId) return ticket;
-
-      const newReply = {
-        id: `REPLY-${Date.now()}`,
-        sender: "admin",
-        message,
-        createdAt: new Date().toISOString(),
-      };
-
-      return {
-        ...ticket,
-        replies: [...(ticket.replies || []), newReply],
-        status:
-          ticket.status === "Open"
-            ? "In Progress"
-            : ticket.status,
-      };
-    });
-
-    saveTickets(updatedTickets);
-  };
 
   // Search and filter
   const filteredTickets = useMemo(() => {
@@ -149,12 +272,19 @@ export default function AdminSupport() {
   ];
 
   return (
+<>
+
     <div className="space-y-7">
       {/* Page Header */}
       <div>
         <p className="text-sm font-medium text-purple-400">
           CUSTOMER SUPPORT
         </p>
+        {actionError && (
+  <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+    {actionError}
+  </div>
+)}
 
         <h1 className="mt-2 text-3xl font-bold text-white">
           Support Tickets
@@ -268,5 +398,6 @@ export default function AdminSupport() {
         )}
       </div>
     </div>
+</>
   );
 }

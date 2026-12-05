@@ -6,6 +6,7 @@ import {
     getAllTickets,
     adminReplyTicket,
     customerReplyTicket,
+    updateTicketStatusPriority,
 } from "../controllers/supportController.js";
 
 import {
@@ -54,6 +55,14 @@ router.post(
     protect,
     authorize("customer"),
     customerReplyTicket
+);
+
+// Admin: Update Ticket Status and Priority
+router.patch(
+    "/admin/:ticketId",
+    protect,
+    authorize("admin"),
+    updateTicketStatusPriority
 );
 
 export default router;

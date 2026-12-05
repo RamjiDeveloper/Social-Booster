@@ -14,22 +14,29 @@
 
 // export default ProtectedRoute;
 
+
 import { Navigate, Outlet } from "react-router-dom";
 
 function ProtectedRoute({ allowedRoles = [] }) {
-  const isLoggedIn =
-    sessionStorage.getItem("demoLoggedIn") === "true";
+  const token = sessionStorage.getItem("token");
 
-  const userRole =
-    sessionStorage.getItem("demoUserRole") || "customer";
+  let user = null;
 
-  if (!isLoggedIn) {
+  try {
+    user = JSON.parse(
+      sessionStorage.getItem("user") || "null"
+    );
+  } catch {
+    user = null;
+  }
+
+  if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
 
   if (
     allowedRoles.length > 0 &&
-    !allowedRoles.includes(userRole)
+    !allowedRoles.includes(user.role)
   ) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -38,4 +45,3 @@ function ProtectedRoute({ allowedRoles = [] }) {
 }
 
 export default ProtectedRoute;
-

@@ -231,3 +231,91 @@ export const customerReplyTicket = async(req, res) => {
         });
     }
 };
+
+
+
+// Admin: Update Ticket Status and Priority
+export const updateTicketStatusPriority = async(req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const { status, priority } = req.body;
+
+        const allowedStatuses = [
+            "Open",
+            "In Progress",
+            "Resolved",
+        ];
+
+        const allowedPriorities = [
+            "Low",
+            "Medium",
+            "High",
+        ];
+
+        // At least one field must be provided
+        if (status === undefined && priority === undefined) {
+            return res.status(400).json({
+                success: false,
+                message: "Status or priority is required",
+            });
+        }
+
+        // Validate status
+        if (
+            status !== undefined &&
+            !allowedStatuses.includes(status)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid ticket status",
+            });
+        }
+
+        // Validate priority
+        if (
+            priority !== undefined &&
+            !allowedPriorities.includes(priority)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid ticket priority",
+            });
+        }
+
+        // Find ticket
+        const ticket = await SupportTicket.findOne({
+            ticketId,
+        });
+
+        if (!ticket) {
+            return res.status(404).json({
+                success: false,
+                message: "Support ticket not found",
+            });
+        }
+
+        // Update only provided fields
+        if (status !== undefined) {
+            ticket.status = status;
+        }
+
+        if (priority !== undefined) {
+            ticket.priority = priority;
+        }
+
+        await ticket.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Ticket updated successfully",
+            ticket,
+        });
+    } catch (error) {
+        console.error("Update Ticket Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update ticket",
+        });
+    }
+};

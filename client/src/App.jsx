@@ -25,6 +25,7 @@ import Support from "./pages/dashboard/Support";
 import AdminLayout from "./layouts/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminSupport from "./pages/admin/AdminSupport";
+import AdminOrders from "./pages/admin/AdminOrders";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -79,12 +80,13 @@ function AnimatedRoutes() {
           </Route>
         </Route>
         {/* Protected Admin Panel */}
-<Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-  <Route path="/admin" element={<AdminLayout />}>
-    <Route index element={<AdminDashboard />} />
-    <Route path="support" element={<AdminSupport />} />
-  </Route>
-</Route>
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="support" element={<AdminSupport />} />
+          </Route>
+        </Route>
 
         <Route
           path="*"

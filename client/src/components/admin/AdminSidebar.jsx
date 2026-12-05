@@ -1,6 +1,15 @@
 
-import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Headset, ShieldCheck, Zap } from "lucide-react";
+import {
+  NavLink,
+} from "react-router-dom";
+
+import {
+  LayoutDashboard,
+  Headset,
+  ShieldCheck,
+  Zap,
+  ShoppingBag,
+} from "lucide-react";
 
 const menuItems = [
   {
@@ -8,6 +17,11 @@ const menuItems = [
     path: "/admin",
     icon: LayoutDashboard,
     end: true,
+  },
+  {
+    name: "Orders",
+    path: "/admin/orders",
+    icon: ShoppingBag,
   },
   {
     name: "Support Tickets",

@@ -1,4 +1,4 @@
-
+import { apiRequest } from "../../utils/api";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -172,7 +172,7 @@ const platforms = {
       min: 1000,
       max: 100000,
       packages: [
-        { name: "Starter", price: 199, target: 1500 },
+        { name: "Starter", price: 1, target: 1500 },
         { name: "Basic", price: 499, target: 4000 },
         { name: "Standard", price: 999, target: 8500 },
         { name: "Premium", price: 1999, target: 18000 },
@@ -328,83 +328,151 @@ export default function NewOrder() {
       return false;
     }
   };
+  // localStorge
+  // const handleSubmit = (event) => {
+  //   event.preventDefault();
+  //   setError("");
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    setError("");
+  //   if (isProfile && urls.length !== 1) {
+  //     setError("Profile / channel / page promotion ke liye ek URL required hai.");
+  //     return;
+  //   }
 
-    if (isProfile && urls.length !== 1) {
-      setError("Profile / channel / page promotion ke liye ek URL required hai.");
-      return;
-    }
+  //   if (!isProfile && urls.length === 0) {
+  //     setError("Kam se kam ek content URL enter karo.");
+  //     return;
+  //   }
 
-    if (!isProfile && urls.length === 0) {
-      setError("Kam se kam ek content URL enter karo.");
-      return;
-    }
+  //   if (!isProfile && urls.length > 20) {
+  //     setError("Ek order mein maximum 20 content URLs allowed hain.");
+  //     return;
+  //   }
 
-    if (!isProfile && urls.length > 20) {
-      setError("Ek order mein maximum 20 content URLs allowed hain.");
-      return;
-    }
+  //   if (!urls.every(validateUrl)) {
+  //     setError("Har URL valid http:// ya https:// link hona chahiye.");
+  //     return;
+  //   }
 
-    if (!urls.every(validateUrl)) {
-      setError("Har URL valid http:// ya https:// link hona chahiye.");
-      return;
-    }
+  //   if (
+  //     pricingMode === "custom" &&
+  //     (
+  //       !Number.isInteger(Number(customTarget)) ||
+  //       Number(customTarget) < objective.min ||
+  //       Number(customTarget) > objective.max
+  //     )
+  //   ) {
+  //     setError(
+  //       `Target ${objective.min.toLocaleString("en-IN")} se ${objective.max.toLocaleString("en-IN")} ke beech hona chahiye.`
+  //     );
+  //     return;
+  //   }
 
-    if (
-      pricingMode === "custom" &&
-      (
-        !Number.isInteger(Number(customTarget)) ||
-        Number(customTarget) < objective.min ||
-        Number(customTarget) > objective.max
-      )
-    ) {
-      setError(
-        `Target ${objective.min.toLocaleString("en-IN")} se ${objective.max.toLocaleString("en-IN")} ke beech hona chahiye.`
-      );
-      return;
-    }
+  //   const order = {
+  //     id: `SB-${Date.now()}`,
+  //     platform,
+  //     objective: objective.name,
+  //     objectiveId: objective.id,
+  //     unit: objective.unit,
+  //     pricingMode,
+  //     packageName:
+  //       pricingMode === "package"
+  //         ? selectedPackage.name
+  //         : "Custom Target",
+  //     targetPerUrl,
+  //     totalTarget,
+  //     urlCount,
+  //     urls,
+  //     amountPerUrl,
+  //     amount: totalAmount,
+  //     details: requirements.trim(),
+  //     status: "Pending Review",
+  //     date: new Date().toLocaleDateString("en-IN"),
+  //     createdAt: new Date().toISOString(),
+  //     disclaimer: "Campaign target is an estimate, not a guaranteed result.",
+  //   };
 
-    const order = {
-      id: `SB-${Date.now()}`,
-      platform,
-      objective: objective.name,
-      objectiveId: objective.id,
-      unit: objective.unit,
-      pricingMode,
-      packageName:
-        pricingMode === "package"
-          ? selectedPackage.name
-          : "Custom Target",
-      targetPerUrl,
-      totalTarget,
-      urlCount,
-      urls,
-      amountPerUrl,
-      amount: totalAmount,
-      details: requirements.trim(),
-      status: "Pending Review",
-      date: new Date().toLocaleDateString("en-IN"),
-      createdAt: new Date().toISOString(),
-      disclaimer: "Campaign target is an estimate, not a guaranteed result.",
-    };
+  //   const existingOrders = JSON.parse(
+  //     localStorage.getItem("demoOrders") || "[]"
+  //   );
 
-    const existingOrders = JSON.parse(
-      localStorage.getItem("demoOrders") || "[]"
+  //   localStorage.setItem(
+  //     "demoOrders",
+  //     JSON.stringify([order, ...existingOrders])
+  //   );
+
+  //   navigate("/dashboard/orders", {
+  //     state: { orderCreated: true },
+  //   });
+  // };
+
+
+  // backend  code
+  const handleSubmit = async (event) => {
+  event.preventDefault();
+  setError("");
+
+  if (isProfile && urls.length !== 1) {
+    setError("Profile / channel / page promotion ke liye ek URL required hai.");
+    return;
+  }
+
+  if (!isProfile && urls.length === 0) {
+    setError("Kam se kam ek content URL enter karo.");
+    return;
+  }
+
+  if (!isProfile && urls.length > 20) {
+    setError("Ek order mein maximum 20 content URLs allowed hain.");
+    return;
+  }
+
+  if (!urls.every(validateUrl)) {
+    setError("Har URL valid http:// ya https:// link hona chahiye.");
+    return;
+  }
+
+  if (
+    pricingMode === "custom" &&
+    (
+      !Number.isInteger(Number(customTarget)) ||
+      Number(customTarget) < objective.min ||
+      Number(customTarget) > objective.max
+    )
+  ) {
+    setError(
+      `Target ${objective.min.toLocaleString("en-IN")} se ${objective.max.toLocaleString("en-IN")} ke beech hona chahiye.`
     );
+    return;
+  }
 
-    localStorage.setItem(
-      "demoOrders",
-      JSON.stringify([order, ...existingOrders])
-    );
+  try {
+    const orderUrls = urls;
+
+    for (const url of orderUrls) {
+      await apiRequest("/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          platform: platform.toLowerCase(),
+          service: `${objective.name} - ${
+            pricingMode === "package"
+              ? selectedPackage.name
+              : "Custom Target"
+          }`,
+          targetUrl: url,
+          quantity: targetPerUrl,
+          unitPrice: amountPerUrl / targetPerUrl,
+        }),
+      });
+    }
 
     navigate("/dashboard/orders", {
       state: { orderCreated: true },
     });
-  };
-
+  } catch (err) {
+    console.error("ORDER CREATE ERROR:", err);
+    setError(err.message || "Order create nahi ho paya. Please try again.");
+  }
+};
   return (
     <div className="min-h-screen bg-[#09090f] px-4 py-8 text-white md:px-8">
       <div className="mx-auto max-w-6xl">
@@ -666,7 +734,7 @@ export default function NewOrder() {
               type="submit"
               className="w-full rounded-xl bg-purple-600 px-6 py-4 font-semibold text-white transition hover:bg-purple-500"
             >
-              Submit Demo Order
+              Create Order
             </button>
           </div>
 
