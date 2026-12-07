@@ -15,6 +15,14 @@ const orderSchema = new mongoose.Schema({
         index: true,
     },
 
+    // Link order to Service Catalog
+    serviceId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Service",
+        default: null,
+        index: true,
+    },
+
     platform: {
         type: String,
         required: true,

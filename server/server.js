@@ -8,6 +8,7 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import supportRoutes from "./routes/supportRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import serviceRoutes from "./routes/serviceRoutes.js";
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/auth", authRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/services", serviceRoutes);
 
 if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));

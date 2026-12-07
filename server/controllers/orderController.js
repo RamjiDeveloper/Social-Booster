@@ -1,62 +1,71 @@
+import mongoose from "mongoose";
 import Order from "../models/Order.js";
-
+import Service from "../models/Service.js";
 
 // Generate unique Order ID
 const generateOrderId = () => {
     return `SB-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 };
 
-// @desc    Create new order
+// @desc    Create new order using Service Catalog
 // @route   POST /api/orders
 // @access  Customer
 export const createOrder = async(req, res) => {
     try {
         const {
-            platform,
-            service,
+            serviceId,
             targetUrl,
             quantity,
-            unitPrice,
         } = req.body;
 
-        if (!platform || !service || !targetUrl || !quantity || unitPrice === undefined) {
+        // Validate required fields
+        if (!serviceId || !targetUrl || quantity === undefined) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required order details",
+                message: "Please provide service, target URL and quantity",
             });
         }
 
-        const allowedPlatforms = [
-            "instagram",
-            "facebook",
-            "youtube",
-            "telegram",
-            "twitter",
-            "other",
-        ];
-
-        if (!allowedPlatforms.includes(platform)) {
+        // Validate MongoDB Service ID
+        if (!mongoose.Types.ObjectId.isValid(serviceId)) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid platform",
+                message: "Invalid service ID",
             });
         }
 
+        // Find active service from database
+        const selectedService = await Service.findOne({
+            _id: serviceId,
+            isActive: true,
+        });
+
+        if (!selectedService) {
+            return res.status(404).json({
+                success: false,
+                message: "Service not found or currently unavailable",
+            });
+        }
+
+        // Validate quantity
         const parsedQuantity = Number(quantity);
-        const parsedUnitPrice = Number(unitPrice);
 
         if (!Number.isSafeInteger(parsedQuantity) ||
-            parsedQuantity < 1 ||
-            !Number.isFinite(parsedUnitPrice) ||
-            parsedUnitPrice < 0
+            parsedQuantity < selectedService.minQuantity ||
+            parsedQuantity > selectedService.maxQuantity
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid quantity or unit price",
+                message: `Quantity must be between ${selectedService.minQuantity} and ${selectedService.maxQuantity}`,
             });
         }
 
-        if (typeof targetUrl !== "string" || targetUrl.trim().length > 2048) {
+        // Validate target URL
+        if (
+            typeof targetUrl !== "string" ||
+            !targetUrl.trim() ||
+            targetUrl.trim().length > 2048
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid target URL",
@@ -81,19 +90,35 @@ export const createOrder = async(req, res) => {
             });
         }
 
-        const totalAmount = Number(
-            (parsedQuantity * parsedUnitPrice).toFixed(2)
-        );
+        // Calculate price from database, never from frontend
+        // Calculate price from database
+        const unitPrice = selectedService.pricePerUnit;
 
+        let totalAmount;
+
+        if (selectedService.pricingType === "fixed") {
+            totalAmount = Number(unitPrice.toFixed(2));
+        } else {
+            totalAmount = Number(
+                (parsedQuantity * unitPrice).toFixed(2)
+            );
+        }
+
+        // Create order
         const order = await Order.create({
             orderId: generateOrderId(),
             customer: req.user._id,
-            platform,
-            service: service.trim(),
+
+            serviceId: selectedService._id,
+            platform: selectedService.platform,
+            service: selectedService.name,
+
             targetUrl: parsedUrl.toString(),
             quantity: parsedQuantity,
-            unitPrice: parsedUnitPrice,
+
+            unitPrice,
             totalAmount,
+
             status: "Pending",
             target: parsedQuantity,
             delivered: 0,
@@ -104,6 +129,7 @@ export const createOrder = async(req, res) => {
             message: "Order created successfully",
             order,
         });
+
     } catch (error) {
         console.error("Create order error:", error);
 
@@ -113,6 +139,7 @@ export const createOrder = async(req, res) => {
         });
     }
 };
+
 
 // @desc    Get logged-in customer's orders
 // @route   GET /api/orders/my-orders
@@ -128,6 +155,7 @@ export const getMyOrders = async(req, res) => {
             count: orders.length,
             orders,
         });
+
     } catch (error) {
         console.error("Get my orders error:", error);
 
@@ -139,9 +167,6 @@ export const getMyOrders = async(req, res) => {
 };
 
 
-
-
-
 // @desc    Admin gets all customer orders
 // @route   GET /api/orders/admin/all
 // @access  Admin
@@ -149,6 +174,10 @@ export const getAllOrders = async(req, res) => {
     try {
         const orders = await Order.find()
             .populate("customer", "name email")
+            .populate(
+                "serviceId",
+                "name platform pricePerUnit pricingType"
+            )
             .sort({ createdAt: -1 });
 
         return res.status(200).json({
@@ -156,6 +185,7 @@ export const getAllOrders = async(req, res) => {
             count: orders.length,
             orders,
         });
+
     } catch (error) {
         console.error("Get all orders error:", error);
 
@@ -165,6 +195,7 @@ export const getAllOrders = async(req, res) => {
         });
     }
 };
+
 
 // @desc    Admin updates order status and delivery
 // @route   PATCH /api/orders/admin/:orderId
@@ -232,13 +263,15 @@ export const updateOrder = async(req, res) => {
         await order.save();
 
         const updatedOrder = await Order.findById(order._id)
-            .populate("customer", "name email");
+            .populate("customer", "name email")
+            .populate("serviceId", "name platform pricePerUnit");
 
         return res.status(200).json({
             success: true,
             message: "Order updated successfully",
             order: updatedOrder,
         });
+
     } catch (error) {
         console.error("Update order error:", error);
 

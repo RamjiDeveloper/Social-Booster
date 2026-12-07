@@ -27,6 +27,15 @@ const serviceSchema = new mongoose.Schema({
         default: "",
     },
 
+    // fixed = one-time service fee
+    // per_unit = price multiplied by quantity
+    pricingType: {
+        type: String,
+        enum: ["fixed", "per_unit"],
+        default: "per_unit",
+        required: true,
+    },
+
     pricePerUnit: {
         type: Number,
         required: true,

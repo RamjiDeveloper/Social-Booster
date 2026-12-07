@@ -7,6 +7,7 @@ export const createService = async(req, res) => {
             name,
             platform,
             description,
+            pricingType = "per_unit",
             pricePerUnit,
             minQuantity,
             maxQuantity,
@@ -14,10 +15,12 @@ export const createService = async(req, res) => {
         } = req.body;
 
         if (!name ||
+            typeof name !== "string" ||
+            name.trim() === "" ||
             !platform ||
             pricePerUnit === undefined ||
-            !minQuantity ||
-            !maxQuantity ||
+            minQuantity === undefined ||
+            maxQuantity === undefined ||
             !fulfillmentMethod
         ) {
             return res.status(400).json({
@@ -26,10 +29,34 @@ export const createService = async(req, res) => {
             });
         }
 
-        if (Number(maxQuantity) < Number(minQuantity)) {
+        const price = Number(pricePerUnit);
+        const min = Number(minQuantity);
+        const max = Number(maxQuantity);
+
+        if (!Number.isFinite(price) ||
+            price < 0 ||
+            !Number.isInteger(min) ||
+            !Number.isInteger(max) ||
+            min < 1 ||
+            max < min
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Maximum quantity cannot be less than minimum quantity",
+                message: "Invalid price or quantity range",
+            });
+        }
+
+        if (!["fixed", "per_unit"].includes(pricingType)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid pricing type",
+            });
+        }
+
+        if (pricingType === "fixed" && (min !== 1 || max !== 1)) {
+            return res.status(400).json({
+                success: false,
+                message: "Fixed-fee services must have quantity 1",
             });
         }
 
@@ -37,19 +64,21 @@ export const createService = async(req, res) => {
             name,
             platform,
             description,
-            pricePerUnit,
-            minQuantity,
-            maxQuantity,
+            pricingType,
+            pricePerUnit: price,
+            minQuantity: min,
+            maxQuantity: max,
             fulfillmentMethod,
+            isActive: false,
         });
 
         return res.status(201).json({
             success: true,
-            message: "Service created successfully",
+            message: "Service created successfully. Activate it after setup.",
             service,
         });
     } catch (error) {
-        return res.status(500).json({
+        return res.status(400).json({
             success: false,
             message: error.message,
         });
@@ -99,9 +128,32 @@ export const getAllServices = async(req, res) => {
 // Admin: Update Service
 export const updateService = async(req, res) => {
     try {
+        const allowedFields = [
+            "name",
+            "platform",
+            "description",
+            "pricingType",
+            "pricePerUnit",
+            "minQuantity",
+            "maxQuantity",
+            "fulfillmentMethod",
+        ];
+
+        const updates = {};
+
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        }
+
+        if (updates.pricingType === "fixed") {
+            updates.minQuantity = 1;
+            updates.maxQuantity = 1;
+        }
+
         const service = await Service.findByIdAndUpdate(
-            req.params.id,
-            req.body, {
+            req.params.id, { $set: updates }, {
                 new: true,
                 runValidators: true,
             }
@@ -120,7 +172,7 @@ export const updateService = async(req, res) => {
             service,
         });
     } catch (error) {
-        return res.status(500).json({
+        return res.status(400).json({
             success: false,
             message: error.message,
         });
@@ -159,7 +211,7 @@ export const updateServiceStatus = async(req, res) => {
             service,
         });
     } catch (error) {
-        return res.status(500).json({
+        return res.status(400).json({
             success: false,
             message: error.message,
         });

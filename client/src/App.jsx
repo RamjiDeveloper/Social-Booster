@@ -26,6 +26,7 @@ import AdminLayout from "./layouts/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminSupport from "./pages/admin/AdminSupport";
 import AdminOrders from "./pages/admin/AdminOrders";
+import AdminServices from "./pages/admin/AdminServices";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -84,6 +85,7 @@ function AnimatedRoutes() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="orders" element={<AdminOrders />} />
+            <Route path="services" element={<AdminServices />} />
             <Route path="support" element={<AdminSupport />} />
           </Route>
         </Route>
