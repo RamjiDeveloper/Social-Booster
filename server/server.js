@@ -1,5 +1,5 @@
 import express from "express";
-import dotenv from "dotenv";
+import "dotenv/config";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -9,8 +9,12 @@ import authRoutes from "./routes/authRoutes.js";
 import supportRoutes from "./routes/supportRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import serviceRoutes from "./routes/serviceRoutes.js";
+import walletRoutes from "./routes/walletRoutes.js";
 
-dotenv.config();
+import paymentRoutes from "./routes/paymentRoutes.js";
+
+
+console.log("CURRENT CLIENT_URL:", process.env.CLIENT_URL);
 
 const app = express();
 
@@ -30,6 +34,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/wallet", walletRoutes);
+app.use("/api/payments", paymentRoutes);
 
 if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));
